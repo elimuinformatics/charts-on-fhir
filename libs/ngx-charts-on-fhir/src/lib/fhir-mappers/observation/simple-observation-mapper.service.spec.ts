@@ -71,6 +71,19 @@ describe('SimpleObservationMapper', () => {
       expect(mapper.canMap(observation)).toBe(true);
     });
 
+    it('should return false if an injected FhirCodeService cannot name a display-only code', () => {
+      const textOnlyCodeService: FhirCodeService = { getName: (code) => code.text ?? '' };
+      const textOnlyMapper = new SimpleObservationMapper({ type: 'linear' }, textOnlyCodeService, TestBed.inject(ReferenceRangeService));
+      const observation: Observation = {
+        resourceType: 'Observation',
+        status: 'final',
+        code: { coding: [{ system: 'http://loinc.org', code: '29463-7', display: 'Body weight' }] },
+        effectiveDateTime: new Date().toISOString(),
+        valueQuantity: { value: 70, unit: 'kg', code: 'kg' },
+      };
+      expect(textOnlyMapper.canMap(observation)).toBe(false);
+    });
+
     it('should return false if code.text is missing', () => {
       const observation: Observation = {
         resourceType: 'Observation',

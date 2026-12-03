@@ -86,6 +86,24 @@ describe('ComponentObservationMapper', () => {
       expect(mapper.canMap(observation)).toBe(false);
     });
 
+    it('should return false if an injected FhirCodeService cannot name a display-only component code', () => {
+      const textOnlyCodeService: FhirCodeService = { getName: (code) => code.text ?? '' };
+      const textOnlyMapper = new ComponentObservationMapper({ type: 'linear' }, textOnlyCodeService, TestBed.inject(ReferenceRangeService));
+      const observation: Observation = {
+        resourceType: 'Observation',
+        status: 'final',
+        code: { text: 'Blood Pressure' },
+        effectiveDateTime: new Date().toISOString(),
+        component: [
+          {
+            code: { coding: [{ system: 'http://loinc.org', code: '8480-6', display: 'Systolic blood pressure' }] },
+            valueQuantity: { value: 120, unit: 'mm[Hg]', code: 'mm[Hg]' },
+          },
+        ],
+      };
+      expect(textOnlyMapper.canMap(observation)).toBe(false);
+    });
+
     it('should return false for an Observation with no component', () => {
       const observation: Observation = {
         resourceType: 'Observation',

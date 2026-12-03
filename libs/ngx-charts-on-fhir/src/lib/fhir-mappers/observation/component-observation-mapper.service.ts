@@ -50,7 +50,11 @@ export class ComponentObservationMapper implements Mapper<ComponentObservation> 
     private readonly codeService: FhirCodeService,
     private readonly referenceRangeService: ReferenceRangeService,
   ) {}
-  canMap = isComponentObservation;
+  /** Also requires the injected `FhirCodeService` to name every code, so an override that ignores `coding.display` cannot produce blank labels. */
+  canMap = (resource: Observation): resource is ComponentObservation =>
+    isComponentObservation(resource) &&
+    !!this.codeService.getName(resource.code, resource) &&
+    resource.component.every((component) => !!this.codeService.getName(component.code, resource));
   map(resource: ComponentObservation, overrideLayerName?: string): DataLayer {
     const codeName = this.codeService.getName(resource.code, resource);
     const layerName = overrideLayerName ?? codeName;
