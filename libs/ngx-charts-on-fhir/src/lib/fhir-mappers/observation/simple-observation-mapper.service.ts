@@ -6,15 +6,12 @@ import { DataLayer } from '../../data-layer/data-layer';
 import { Mapper } from '../multi-mapper.service';
 import { isDefined } from '../../utils';
 import { LINEAR_SCALE_OPTIONS } from '../fhir-mapper-options';
-import { FhirCodeService } from '../fhir-code.service';
+import { FhirCodeService, getCodeText } from '../fhir-code.service';
 import { ReferenceRangeService } from './reference-range.service';
 export const HOME_DATASET_LABEL_SUFFIX = ' (Home)';
 
 /** Required properties for mapping an Observation with `SimpleObservationMapper` */
 export type SimpleObservation = {
-  code: {
-    text: string;
-  };
   effectiveDateTime?: string;
   effectiveInstant?: string;
   effectivePeriod?: {
@@ -29,7 +26,7 @@ export type SimpleObservation = {
 export function isSimpleObservation(resource: Observation): resource is SimpleObservation {
   return !!(
     resource.resourceType === 'Observation' &&
-    resource.code?.text &&
+    getCodeText(resource.code) &&
     (resource.effectiveDateTime || resource.effectiveInstant || resource.effectivePeriod?.start) &&
     resource.valueQuantity?.value != null &&
     (!resource.valueQuantity.unit || !!resource.valueQuantity.unit) &&

@@ -54,6 +54,38 @@ describe('ComponentObservationMapper', () => {
       expect(mapper.canMap(observation)).toBe(true);
     });
 
+    it('should return true when codes have a coding display but no text', () => {
+      const observation: Observation = {
+        resourceType: 'Observation',
+        status: 'final',
+        code: { coding: [{ system: 'http://loinc.org', code: '85354-9', display: 'Blood pressure panel' }] },
+        effectiveDateTime: new Date().toISOString(),
+        component: [
+          {
+            code: { coding: [{ system: 'http://loinc.org', code: '8480-6', display: 'Systolic blood pressure' }] },
+            valueQuantity: { value: 120, unit: 'mm[Hg]', code: 'mm[Hg]' },
+          },
+        ],
+      };
+      expect(mapper.canMap(observation)).toBe(true);
+    });
+
+    it('should return false when a component code has neither text nor a coding display', () => {
+      const observation: Observation = {
+        resourceType: 'Observation',
+        status: 'final',
+        code: { text: 'text' },
+        effectiveDateTime: new Date().toISOString(),
+        component: [
+          {
+            code: { coding: [{ system: 'http://loinc.org', code: '8480-6' }] },
+            valueQuantity: { value: 120, unit: 'mm[Hg]', code: 'mm[Hg]' },
+          },
+        ],
+      };
+      expect(mapper.canMap(observation)).toBe(false);
+    });
+
     it('should return false for an Observation with no component', () => {
       const observation: Observation = {
         resourceType: 'Observation',

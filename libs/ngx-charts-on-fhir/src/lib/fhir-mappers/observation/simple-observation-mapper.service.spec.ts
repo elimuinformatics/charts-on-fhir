@@ -60,6 +60,17 @@ describe('SimpleObservationMapper', () => {
       expect(mapper.canMap(invalidResource as Observation)).toBe(false);
     });
 
+    it('should return true if code.text is missing but a coding has a display', () => {
+      const observation: Observation = {
+        resourceType: 'Observation',
+        status: 'final',
+        code: { coding: [{ system: 'http://loinc.org', code: '29463-7', display: 'Body weight' }] },
+        effectiveDateTime: new Date().toISOString(),
+        valueQuantity: { value: 70, unit: 'kg', code: 'kg' },
+      };
+      expect(mapper.canMap(observation)).toBe(true);
+    });
+
     it('should return false if code.text is missing', () => {
       const observation: Observation = {
         resourceType: 'Observation',

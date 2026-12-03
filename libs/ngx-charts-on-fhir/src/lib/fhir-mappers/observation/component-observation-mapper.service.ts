@@ -7,23 +7,17 @@ import { Mapper } from '../multi-mapper.service';
 import { isDefined } from '../../utils';
 import { LINEAR_SCALE_OPTIONS } from '../fhir-mapper-options';
 import { getMeasurementSettingSuffix, isHomeMeasurement } from './simple-observation-mapper.service';
-import { FhirCodeService } from '../fhir-code.service';
+import { FhirCodeService, getCodeText } from '../fhir-code.service';
 import { ReferenceRangeService } from './reference-range.service';
 
 /** Required properties for mapping an Observation with `ComponentObservationMapper` */
 export type ComponentObservation = {
-  code: {
-    text: string;
-  };
   effectiveDateTime?: string;
   effectiveInstant?: string;
   effectivePeriod?: {
     start: string;
   };
   component: ({
-    code: {
-      text: string;
-    };
     valueQuantity: {
       value: number;
       unit: string;
@@ -34,12 +28,12 @@ export type ComponentObservation = {
 export function isComponentObservation(resource: Observation): resource is ComponentObservation {
   return !!(
     resource.resourceType === 'Observation' &&
-    resource.code?.text &&
+    getCodeText(resource.code) &&
     (resource.effectiveDateTime ?? resource.effectiveInstant ?? resource.effectivePeriod?.start) &&
     resource.component?.length &&
     resource.component.every(
       (c) =>
-        c.code.text &&
+        getCodeText(c.code) &&
         c.valueQuantity?.value != null &&
         c.valueQuantity?.unit &&
         c.valueQuantity?.code &&
