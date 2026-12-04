@@ -1,20 +1,17 @@
 import { Injectable, Inject } from '@angular/core';
 import { ScaleOptions } from 'chart.js';
-import { Observation } from 'fhir/r4';
+import { CodeableConcept, Observation } from 'fhir/r4';
 import { merge } from 'lodash-es';
 import { DataLayer } from '../../data-layer/data-layer';
 import { Mapper } from '../multi-mapper.service';
 import { isDefined } from '../../utils';
 import { LINEAR_SCALE_OPTIONS } from '../fhir-mapper-options';
-import { FhirCodeService } from '../fhir-code.service';
+import { FhirCodeService, getCodeText } from '../fhir-code.service';
 import { ReferenceRangeService } from './reference-range.service';
 export const HOME_DATASET_LABEL_SUFFIX = ' (Home)';
 
 /** Required properties for mapping an Observation with `SimpleObservationMapper` */
 export type SimpleObservation = {
-  code: {
-    text: string;
-  };
   effectiveDateTime?: string;
   effectiveInstant?: string;
   effectivePeriod?: {
@@ -29,7 +26,7 @@ export type SimpleObservation = {
 export function isSimpleObservation(resource: Observation): resource is SimpleObservation {
   return !!(
     resource.resourceType === 'Observation' &&
-    resource.code?.text &&
+    getCodeText(resource.code) &&
     (resource.effectiveDateTime || resource.effectiveInstant || resource.effectivePeriod?.start) &&
     resource.valueQuantity?.value != null &&
     (!resource.valueQuantity.unit || !!resource.valueQuantity.unit) &&
@@ -46,8 +43,16 @@ export class SimpleObservationMapper implements Mapper<SimpleObservation> {
     private readonly referenceRangeService: ReferenceRangeService,
   ) {}
   canMap = isSimpleObservation;
+  /**
+   * The app's name for a code, or its `text` or coding `display` when the app returns none. Mappers
+   * that accept resources with the exported predicates and call `map` directly, such as
+   * `BloodPressureMapper`, rely on this to avoid blank labels.
+   */
+  private getName(code: CodeableConcept, resource: Observation): string {
+    return this.codeService.getName(code, resource) || getCodeText(code) || '';
+  }
   map(resource: SimpleObservation, overrideLayerName?: string): DataLayer {
-    const codeName = this.codeService.getName(resource.code, resource);
+    const codeName = this.getName(resource.code, resource);
     const layerName = overrideLayerName ?? codeName;
     return {
       name: layerName,

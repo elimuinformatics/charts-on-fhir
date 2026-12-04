@@ -54,6 +54,60 @@ describe('ComponentObservationMapper', () => {
       expect(mapper.canMap(observation)).toBe(true);
     });
 
+    it('should return true when codes have a coding display but no text', () => {
+      const observation: Observation = {
+        resourceType: 'Observation',
+        status: 'final',
+        code: { coding: [{ system: 'http://loinc.org', code: '85354-9', display: 'Blood pressure panel' }] },
+        effectiveDateTime: new Date().toISOString(),
+        component: [
+          {
+            code: { coding: [{ system: 'http://loinc.org', code: '8480-6', display: 'Systolic blood pressure' }] },
+            valueQuantity: { value: 120, unit: 'mm[Hg]', code: 'mm[Hg]' },
+          },
+        ],
+      };
+      expect(mapper.canMap(observation)).toBe(true);
+    });
+
+    it('should return false when a component code has neither text nor a coding display', () => {
+      const observation: Observation = {
+        resourceType: 'Observation',
+        status: 'final',
+        code: { text: 'text' },
+        effectiveDateTime: new Date().toISOString(),
+        component: [
+          {
+            code: { coding: [{ system: 'http://loinc.org', code: '8480-6' }] },
+            valueQuantity: { value: 120, unit: 'mm[Hg]', code: 'mm[Hg]' },
+          },
+        ],
+      };
+      expect(mapper.canMap(observation)).toBe(false);
+    });
+
+    it('should label display-only components by their display when the app code service names only text', () => {
+      const textOnlyCodeService: FhirCodeService = { getName: (code) => code.text ?? '' };
+      const textOnlyMapper = new ComponentObservationMapper({ type: 'linear' }, textOnlyCodeService, TestBed.inject(ReferenceRangeService));
+      const observation: Observation = {
+        resourceType: 'Observation',
+        status: 'final',
+        code: { text: 'Blood Pressure' },
+        effectiveDateTime: new Date().toISOString(),
+        component: [
+          {
+            code: { coding: [{ system: 'http://loinc.org', code: '8480-6', display: 'Systolic blood pressure' }] },
+            valueQuantity: { value: 120, unit: 'mm[Hg]', code: 'mm[Hg]' },
+          },
+        ],
+      };
+      expect(textOnlyMapper.canMap(observation)).toBe(true);
+      const layer = textOnlyMapper.map(observation as ComponentObservation);
+      expect(layer.name).toBe('Blood Pressure');
+      expect(layer.datasets[0].label).toBe('Systolic blood pressure');
+      expect(layer.datasets[0].chartsOnFhir?.group).toBe('Systolic blood pressure');
+    });
+
     it('should return false for an Observation with no component', () => {
       const observation: Observation = {
         resourceType: 'Observation',

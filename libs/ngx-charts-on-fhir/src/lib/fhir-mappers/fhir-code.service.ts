@@ -3,7 +3,7 @@ import { CodeableConcept, Coding, FhirResource } from 'fhir/r4';
 
 /**
  * A service for getting the display name of a FHIR `CodableConcept`.
- * The default implementation just returns the `text` property.
+ * The default implementation returns the `text` property, or the first coding `display` when there is no `text`.
  *
  * @usageNotes
  * Applications can extend this service to customize the labels associated with specific codes.
@@ -43,8 +43,16 @@ import { CodeableConcept, Coding, FhirResource } from 'fhir/r4';
 @Injectable()
 export class FhirCodeService {
   getName(code: CodeableConcept, resource?: FhirResource): string {
-    return code.text ?? '';
+    return getCodeText(code) ?? '';
   }
+}
+
+/**
+ * Returns a human-readable name for a code: its `text`, or the `display` of its first coding that has one.
+ * `CodeableConcept.text` is optional in FHIR, and many sources send only `coding.display`.
+ */
+export function getCodeText(code: CodeableConcept | undefined): string | undefined {
+  return code?.text || code?.coding?.find((coding) => coding.display)?.display || undefined;
 }
 
 type CodeOrCoding = CodeableConcept | Coding | Coding[];

@@ -1,29 +1,23 @@
 import { Injectable, Inject } from '@angular/core';
 import { ScaleOptions } from 'chart.js';
-import { Observation, ObservationComponent } from 'fhir/r4';
+import { CodeableConcept, Observation, ObservationComponent } from 'fhir/r4';
 import { merge } from 'lodash-es';
 import { DataLayer } from '../../data-layer/data-layer';
 import { Mapper } from '../multi-mapper.service';
 import { isDefined } from '../../utils';
 import { LINEAR_SCALE_OPTIONS } from '../fhir-mapper-options';
 import { getMeasurementSettingSuffix, isHomeMeasurement } from './simple-observation-mapper.service';
-import { FhirCodeService } from '../fhir-code.service';
+import { FhirCodeService, getCodeText } from '../fhir-code.service';
 import { ReferenceRangeService } from './reference-range.service';
 
 /** Required properties for mapping an Observation with `ComponentObservationMapper` */
 export type ComponentObservation = {
-  code: {
-    text: string;
-  };
   effectiveDateTime?: string;
   effectiveInstant?: string;
   effectivePeriod?: {
     start: string;
   };
   component: ({
-    code: {
-      text: string;
-    };
     valueQuantity: {
       value: number;
       unit: string;
@@ -34,12 +28,12 @@ export type ComponentObservation = {
 export function isComponentObservation(resource: Observation): resource is ComponentObservation {
   return !!(
     resource.resourceType === 'Observation' &&
-    resource.code?.text &&
+    getCodeText(resource.code) &&
     (resource.effectiveDateTime ?? resource.effectiveInstant ?? resource.effectivePeriod?.start) &&
     resource.component?.length &&
     resource.component.every(
       (c) =>
-        c.code.text &&
+        getCodeText(c.code) &&
         c.valueQuantity?.value != null &&
         c.valueQuantity?.unit &&
         c.valueQuantity?.code &&
@@ -57,14 +51,22 @@ export class ComponentObservationMapper implements Mapper<ComponentObservation> 
     private readonly referenceRangeService: ReferenceRangeService,
   ) {}
   canMap = isComponentObservation;
+  /**
+   * The app's name for a code, or its `text` or coding `display` when the app returns none. Mappers
+   * that accept resources with the exported predicates and call `map` directly, such as
+   * `BloodPressureMapper`, rely on this to avoid blank labels.
+   */
+  private getName(code: CodeableConcept, resource: Observation): string {
+    return this.codeService.getName(code, resource) || getCodeText(code) || '';
+  }
   map(resource: ComponentObservation, overrideLayerName?: string): DataLayer {
-    const codeName = this.codeService.getName(resource.code, resource);
+    const codeName = this.getName(resource.code, resource);
     const layerName = overrideLayerName ?? codeName;
     return {
       name: layerName,
       category: resource.category?.flatMap((c) => c.coding?.map((coding) => coding.code)).filter(isDefined),
       datasets: resource.component.map((component) => ({
-        label: this.codeService.getName(component.code, resource) + getMeasurementSettingSuffix(resource),
+        label: this.getName(component.code, resource) + getMeasurementSettingSuffix(resource),
         yAxisID: layerName,
         data: [
           {
@@ -74,13 +76,10 @@ export class ComponentObservationMapper implements Mapper<ComponentObservation> 
           },
         ],
         chartsOnFhir: {
-          group: this.codeService.getName(component.code, resource),
+          group: this.getName(component.code, resource),
           colorPalette: isHomeMeasurement(resource) ? 'light' : 'dark',
           tags: [isHomeMeasurement(resource) ? 'Home' : 'Clinic'],
-          referenceRangeAnnotation: this.referenceRangeService.getAnnotationLabel(
-            component.referenceRange?.[0],
-            this.codeService.getName(component.code, resource),
-          ),
+          referenceRangeAnnotation: this.referenceRangeService.getAnnotationLabel(component.referenceRange?.[0], this.getName(component.code, resource)),
         },
       })),
       scale: merge({}, this.linearScaleOptions, {
@@ -91,7 +90,7 @@ export class ComponentObservationMapper implements Mapper<ComponentObservation> 
       annotations: resource.component
         .flatMap((component) =>
           component.referenceRange?.map((range) =>
-            this.referenceRangeService.createReferenceRangeAnnotation(range, this.codeService.getName(component.code, resource), layerName),
+            this.referenceRangeService.createReferenceRangeAnnotation(range, this.getName(component.code, resource), layerName),
           ),
         )
         .filter(isDefined),

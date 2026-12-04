@@ -60,6 +60,47 @@ describe('SimpleObservationMapper', () => {
       expect(mapper.canMap(invalidResource as Observation)).toBe(false);
     });
 
+    it('should return true if code.text is missing but a coding has a display', () => {
+      const observation: Observation = {
+        resourceType: 'Observation',
+        status: 'final',
+        code: { coding: [{ system: 'http://loinc.org', code: '29463-7', display: 'Body weight' }] },
+        effectiveDateTime: new Date().toISOString(),
+        valueQuantity: { value: 70, unit: 'kg', code: 'kg' },
+      };
+      expect(mapper.canMap(observation)).toBe(true);
+    });
+
+    it('should label a display-only code by its display when the app code service names only text', () => {
+      const textOnlyCodeService: FhirCodeService = { getName: (code) => code.text ?? '' };
+      const textOnlyMapper = new SimpleObservationMapper({ type: 'linear' }, textOnlyCodeService, TestBed.inject(ReferenceRangeService));
+      const observation: Observation = {
+        resourceType: 'Observation',
+        status: 'final',
+        code: { coding: [{ system: 'http://loinc.org', code: '29463-7', display: 'Body weight' }] },
+        effectiveDateTime: new Date().toISOString(),
+        valueQuantity: { value: 70, unit: 'kg', code: 'kg' },
+      };
+      expect(textOnlyMapper.canMap(observation)).toBe(true);
+      // Like sapphire's eGFR mapper: a fixed layer name, with the dataset label from the code.
+      const layer = textOnlyMapper.map(observation as SimpleObservation, 'Weight');
+      expect(layer.name).toBe('Weight');
+      expect(layer.datasets[0].label).toBe('Body weight');
+    });
+
+    it('should prefer the app code service name over the coding display', () => {
+      const customCodeService: FhirCodeService = { getName: () => 'Custom name' };
+      const customMapper = new SimpleObservationMapper({ type: 'linear' }, customCodeService, TestBed.inject(ReferenceRangeService));
+      const observation: SimpleObservation = {
+        resourceType: 'Observation',
+        status: 'final',
+        code: { coding: [{ system: 'http://loinc.org', code: '29463-7', display: 'Body weight' }] },
+        effectiveDateTime: new Date().toISOString(),
+        valueQuantity: { value: 70, unit: 'kg', code: 'kg' },
+      };
+      expect(customMapper.map(observation).datasets[0].label).toBe('Custom name');
+    });
+
     it('should return false if code.text is missing', () => {
       const observation: Observation = {
         resourceType: 'Observation',
