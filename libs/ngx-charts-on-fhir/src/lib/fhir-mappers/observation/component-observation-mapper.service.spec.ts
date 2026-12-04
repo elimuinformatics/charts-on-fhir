@@ -86,7 +86,7 @@ describe('ComponentObservationMapper', () => {
       expect(mapper.canMap(observation)).toBe(false);
     });
 
-    it('should return false if an injected FhirCodeService cannot name a display-only component code', () => {
+    it('should label display-only components by their display when the app code service names only text', () => {
       const textOnlyCodeService: FhirCodeService = { getName: (code) => code.text ?? '' };
       const textOnlyMapper = new ComponentObservationMapper({ type: 'linear' }, textOnlyCodeService, TestBed.inject(ReferenceRangeService));
       const observation: Observation = {
@@ -101,7 +101,11 @@ describe('ComponentObservationMapper', () => {
           },
         ],
       };
-      expect(textOnlyMapper.canMap(observation)).toBe(false);
+      expect(textOnlyMapper.canMap(observation)).toBe(true);
+      const layer = textOnlyMapper.map(observation as ComponentObservation);
+      expect(layer.name).toBe('Blood Pressure');
+      expect(layer.datasets[0].label).toBe('Systolic blood pressure');
+      expect(layer.datasets[0].chartsOnFhir?.group).toBe('Systolic blood pressure');
     });
 
     it('should return false for an Observation with no component', () => {

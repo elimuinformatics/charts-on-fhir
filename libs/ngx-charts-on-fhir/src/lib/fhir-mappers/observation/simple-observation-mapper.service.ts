@@ -1,6 +1,6 @@
 import { Injectable, Inject } from '@angular/core';
 import { ScaleOptions } from 'chart.js';
-import { Observation } from 'fhir/r4';
+import { CodeableConcept, Observation } from 'fhir/r4';
 import { merge } from 'lodash-es';
 import { DataLayer } from '../../data-layer/data-layer';
 import { Mapper } from '../multi-mapper.service';
@@ -42,10 +42,17 @@ export class SimpleObservationMapper implements Mapper<SimpleObservation> {
     private readonly codeService: FhirCodeService,
     private readonly referenceRangeService: ReferenceRangeService,
   ) {}
-  /** Also requires the injected `FhirCodeService` to name the code, so an override that ignores `coding.display` cannot produce a blank label. */
-  canMap = (resource: Observation): resource is SimpleObservation => isSimpleObservation(resource) && !!this.codeService.getName(resource.code, resource);
+  canMap = isSimpleObservation;
+  /**
+   * The app's name for a code, or its `text` or coding `display` when the app returns none. Mappers
+   * that accept resources with the exported predicates and call `map` directly, such as
+   * `BloodPressureMapper`, rely on this to avoid blank labels.
+   */
+  private getName(code: CodeableConcept, resource: Observation): string {
+    return this.codeService.getName(code, resource) || getCodeText(code) || '';
+  }
   map(resource: SimpleObservation, overrideLayerName?: string): DataLayer {
-    const codeName = this.codeService.getName(resource.code, resource);
+    const codeName = this.getName(resource.code, resource);
     const layerName = overrideLayerName ?? codeName;
     return {
       name: layerName,

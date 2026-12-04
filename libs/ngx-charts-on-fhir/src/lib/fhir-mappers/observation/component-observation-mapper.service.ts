@@ -1,6 +1,6 @@
 import { Injectable, Inject } from '@angular/core';
 import { ScaleOptions } from 'chart.js';
-import { Observation, ObservationComponent } from 'fhir/r4';
+import { CodeableConcept, Observation, ObservationComponent } from 'fhir/r4';
 import { merge } from 'lodash-es';
 import { DataLayer } from '../../data-layer/data-layer';
 import { Mapper } from '../multi-mapper.service';
@@ -50,19 +50,23 @@ export class ComponentObservationMapper implements Mapper<ComponentObservation> 
     private readonly codeService: FhirCodeService,
     private readonly referenceRangeService: ReferenceRangeService,
   ) {}
-  /** Also requires the injected `FhirCodeService` to name every code, so an override that ignores `coding.display` cannot produce blank labels. */
-  canMap = (resource: Observation): resource is ComponentObservation =>
-    isComponentObservation(resource) &&
-    !!this.codeService.getName(resource.code, resource) &&
-    resource.component.every((component) => !!this.codeService.getName(component.code, resource));
+  canMap = isComponentObservation;
+  /**
+   * The app's name for a code, or its `text` or coding `display` when the app returns none. Mappers
+   * that accept resources with the exported predicates and call `map` directly, such as
+   * `BloodPressureMapper`, rely on this to avoid blank labels.
+   */
+  private getName(code: CodeableConcept, resource: Observation): string {
+    return this.codeService.getName(code, resource) || getCodeText(code) || '';
+  }
   map(resource: ComponentObservation, overrideLayerName?: string): DataLayer {
-    const codeName = this.codeService.getName(resource.code, resource);
+    const codeName = this.getName(resource.code, resource);
     const layerName = overrideLayerName ?? codeName;
     return {
       name: layerName,
       category: resource.category?.flatMap((c) => c.coding?.map((coding) => coding.code)).filter(isDefined),
       datasets: resource.component.map((component) => ({
-        label: this.codeService.getName(component.code, resource) + getMeasurementSettingSuffix(resource),
+        label: this.getName(component.code, resource) + getMeasurementSettingSuffix(resource),
         yAxisID: layerName,
         data: [
           {
@@ -72,13 +76,10 @@ export class ComponentObservationMapper implements Mapper<ComponentObservation> 
           },
         ],
         chartsOnFhir: {
-          group: this.codeService.getName(component.code, resource),
+          group: this.getName(component.code, resource),
           colorPalette: isHomeMeasurement(resource) ? 'light' : 'dark',
           tags: [isHomeMeasurement(resource) ? 'Home' : 'Clinic'],
-          referenceRangeAnnotation: this.referenceRangeService.getAnnotationLabel(
-            component.referenceRange?.[0],
-            this.codeService.getName(component.code, resource),
-          ),
+          referenceRangeAnnotation: this.referenceRangeService.getAnnotationLabel(component.referenceRange?.[0], this.getName(component.code, resource)),
         },
       })),
       scale: merge({}, this.linearScaleOptions, {
@@ -89,7 +90,7 @@ export class ComponentObservationMapper implements Mapper<ComponentObservation> 
       annotations: resource.component
         .flatMap((component) =>
           component.referenceRange?.map((range) =>
-            this.referenceRangeService.createReferenceRangeAnnotation(range, this.codeService.getName(component.code, resource), layerName),
+            this.referenceRangeService.createReferenceRangeAnnotation(range, this.getName(component.code, resource), layerName),
           ),
         )
         .filter(isDefined),
