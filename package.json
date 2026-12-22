@@ -42,15 +42,15 @@
     "zone.js": "0.16.1"
   },
   "devDependencies": {
-    "@angular-devkit/build-angular": "^21.2.26",
-    "@angular-devkit/core": "21.2.26",
-    "@angular-devkit/schematics": "21.2.26",
-    "@angular/cli": "21.2.26",
+    "@angular-devkit/build-angular": "^21.2.34",
+    "@angular-devkit/core": "21.2.34",
+    "@angular-devkit/schematics": "21.2.34",
+    "@angular/cli": "21.2.34",
     "@angular/compiler-cli": "21.2.25",
     "@nx/angular": "^22.7.12",
     "@nx/eslint": "^22.7.12",
     "@nx/workspace": "^22.7.12",
-    "@schematics/angular": "21.2.26",
+    "@schematics/angular": "21.2.34",
     "@types/d3": "^7.4.3",
     "@types/dompurify": "^3.0.5",
     "@types/fhir": "^0.0.37",
@@ -81,6 +81,7 @@
     "koa": "^2.15.4",
     "mermaid": "^11.12.2",
     "@babel/runtime": "^7.26.10",
-    "dompurify": "^3.2.4"
+    "dompurify": "^3.2.4",
+    "websocket-driver": "^0.8.3"
   }
 }
